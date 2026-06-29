@@ -1,0 +1,40 @@
+const notFound = (req, res, next) => {
+  const error = new Error(`Not Found - ${req.originalUrl}`);
+  res.status(404);
+  next(error);
+};
+
+const errorHandler = (err, req, res, next) => {
+  // If the status code is 200, default to 500 error code
+  const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  res.status(statusCode);
+  
+  // Custom message for invalid Mongoose CastErrors (e.g. invalid ObjectId)
+  let message = err.message;
+  if (err.name === 'CastError' && err.kind === 'ObjectId') {
+    res.status(404);
+    message = 'Resource not found: invalid ID format';
+  }
+
+  // Custom message for Mongoose ValidationErrors
+  if (err.name === 'ValidationError') {
+    res.status(400);
+    message = Object.values(err.errors).map(val => val.message).join(', ');
+  }
+
+  // Duplicate key errors
+  if (err.code === 11000) {
+    res.status(400);
+    message = `Duplicate field value entered: ${Object.keys(err.keyValue)}`;
+  }
+
+  res.json({
+    message,
+    stack: process.env.NODE_ENV === 'production' ? null : err.stack,
+  });
+};
+
+module.exports = {
+  notFound,
+  errorHandler,
+};
